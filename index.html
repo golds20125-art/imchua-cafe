@@ -1,0 +1,101 @@
+﻿<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#b71960"><title>อิ่มชัวร์คาเฟ่ | สั่งเครื่องดื่ม</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--green:#b71960;--lime:#ffd1e5;--cream:#fff4f8;--orange:#f2a65a;--ink:#24342d}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(120deg,#a80e53,#ed478c);color:white;padding:22px 16px;text-align:center}
+.logo{width:76px;height:76px;border-radius:50%;background:#fff;color:var(--green);display:grid;place-items:center;font-size:34px;font-weight:900;margin:0 auto 8px;border:4px solid var(--lime)}
+h1{margin:4px;font-size:28px}.sub{opacity:.9;font-size:14px}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px;background:white;position:sticky;top:0;z-index:3;box-shadow:0 2px 8px #0001}
+button,.btn{border:0;border-radius:12px;padding:11px 15px;background:var(--green);color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#e8eee8;color:var(--green)}button.warn{background:#a43e32}
+main{max-width:1100px;margin:22px auto;padding:0 14px}.panel{background:white;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 5px 20px #173d2810}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.product{border:1px solid #e5ece5;border-radius:16px;overflow:hidden;background:white}
+.product img{width:100%;height:150px;object-fit:cover;background:#edf2e9}
+.product .info{padding:13px}.price{color:#c05b22;font-weight:900;font-size:19px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+input,select,textarea{padding:10px;border:1px solid #ccd8cd;border-radius:10px;font:inherit;max-width:100%}
+input[type=number]{width:78px}.muted{color:#66756b;font-size:13px}.hidden{display:none!important}
+label{display:block;margin:9px 0 4px;font-size:14px;font-weight:650}
+.panel{overflow-x:auto}button:disabled{opacity:.5}table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #e7ece7;text-align:left;font-size:14px}
+.pill{display:inline-block;background:#edf5e9;color:#22543b;padding:5px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.total{font-size:24px;font-weight:900;color:var(--green)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#a80e53;color:white;padding:12px 18px;border-radius:12px;display:none;z-index:9}
+footer{text-align:center;padding:30px;color:#718076;font-size:13px}
+@media(max-width:600px){h1{font-size:24px}.panel{padding:14px}nav{position:static}}
+</style></head>
+<body>
+<header><img class="logo" src="logo.webp" alt="โลโก้อิ่มชัวร์คาเฟ่"><h1>อิ่มชัวร์คาเฟ่</h1><div class="sub">สดชื่นทุกแก้ว • สั่งง่าย ได้คิวไว</div></header>
+<nav><button onclick="showTab('shop')">หน้าสั่งน้ำ</button><button class="secondary" onclick="showTab('track')">ติดตามคิว</button><button class="secondary" onclick="showTab('admin')">ผู้ดูแลระบบ</button></nav>
+<main>
+<section id="shop">
+ <div class="panel"><div class="row between"><div><h2>เมนูเครื่องดื่ม</h2><div class="muted">เลือกเมนู ระดับความหวาน และน้ำแข็งได้ตามต้องการ</div></div><span class="pill">อิ่มชัวร์คาเฟ่</span></div><div id="menu" class="grid"></div></div>
+ <div class="panel"><h2>ตะกร้าของคุณ</h2><div id="cart"><p class="muted">ยังไม่มีรายการ</p></div><div class="row between"><span>ยอดรวม</span><span id="grand" class="total">฿0.00</span></div>
+ <label>ชื่อลูกค้า (สำหรับเรียกคิว)</label><input id="customer" placeholder="เช่น คุณสมชาย">
+ <label>หมายเหตุเพิ่มเติม (ถ้ามี)</label><input id="note" placeholder="เช่น ไม่ใส่หลอด">
+ <label>วิธีชำระเงิน</label><select id="payment"><option value="cash">เงินสดที่ร้าน</option><option value="qr">โอนผ่าน QR Code</option></select><p><button id="checkoutBtn" onclick="checkout()">ยืนยันสั่งเครื่องดื่ม</button></p><div id="orderResult"></div></div>
+</section>
+<section id="track" class="hidden"><div class="panel"><h2>ติดตามสถานะคำสั่งซื้อ</h2><label>เลขคิว</label><input id="trackNo" placeholder="เลขคิวเต็มตามใบสั่งซื้อ"><button onclick="trackOrder()">ตรวจสอบ</button><div id="trackResult"></div></div></section>
+<section id="admin" class="hidden">
+ <div class="panel" id="loginBox"><h2>เข้าสู่ระบบผู้ดูแล</h2><p class="muted">ใช้บัญชีอีเมลและรหัสผ่านที่สร้างไว้ใน Supabase Authentication</p><label>อีเมล</label><input id="email" type="email" autocomplete="username"><label>รหัสผ่าน</label><input id="password" type="password" autocomplete="current-password"><p><button onclick="login()">เข้าสู่ระบบ</button></p></div>
+ <div id="adminBox" class="hidden">
+  <div class="row between"><h2>แผงควบคุมร้าน</h2><button class="secondary" onclick="logout()">ออกจากระบบ</button></div>
+  <div class="panel"><h3>จัดการเมนูและราคา</h3><div class="row"><input id="pname" placeholder="ชื่อเครื่องดื่ม"><input id="pprice" type="number" min="0" step="0.5" placeholder="ราคา"><input id="pimage" placeholder="URL รูปภาพ"><button onclick="addProduct()">เพิ่มเมนู</button></div><div id="adminMenu"></div></div>
+  <div class="panel"><h3>รายการคิวและสถานะการทำเครื่องดื่ม</h3><button class="secondary" onclick="loadOrders()">รีเฟรชรายการ</button><div id="orders"></div></div>
+  <div class="panel"><h3>สรุปยอดขาย</h3><div class="row"><label>วันที่</label><input id="salesDate" type="date"><button onclick="loadSales()">ดูยอดขาย</button></div><div id="sales"></div></div>
+  <div class="panel"><h3>QR Code สำหรับหน้าร้าน</h3><p class="muted">นำ QR นี้ไปพิมพ์ติดหน้าร้านได้ หลังจากเผยแพร่เว็บไซต์แล้ว</p><div id="qrcode"></div><p id="siteUrl" class="muted"></p></div>
+ </div>
+</section>
+</main><footer>อิ่มชัวร์คาเฟ่ • ขอบคุณที่อุดหนุน</footer><div id="toast"></div>
+<script>
+const SUPABASE_URL="https://lcrgxhvwaivxogadczyj.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_SOO2Pqpe5tXWYpFuBZWjhg_36_vpl-M";
+let db=null, products=[], cart=[];
+const money=n=>"฿"+Number(n||0).toFixed(2);
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
+function ready(){return db && SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ใส่_')}
+function showTab(id){['shop','track','admin'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function init(){
+ if(ready()){let {data,error}=await db.from('products').select('*').eq('active',true).order('name');if(!error)products=data||[];}
+ if(!ready()) products=[
+ {id:'demo1',name:'ชาเย็น',price:25,image_url:'https://images.unsplash.com/photo-1558857563-b371033873b8?w=600',active:true},
+ {id:'demo2',name:'กาแฟเย็น',price:25,image_url:'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=600',active:true},
+ {id:'demo3',name:'นมเย็น',price:25,image_url:'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=600',active:true},
+ {id:'demo4',name:'ตะไคร้ใบเตย',price:20,image_url:'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=600',active:true}];
+ renderMenu();
+}
+function renderMenu(){document.getElementById('menu').innerHTML=products.map(p=>`<article class="product"><img src="${esc(p.image_url||'')}" onerror="this.src='https://placehold.co/600x400?text=Im+Sure+Cafe'"><div class="info"><div class="row between"><b>${esc(p.name)}</b><span class="price">${money(p.price)}</span></div><label>จำนวนแก้ว</label><input type="number" id="qty-${p.id}" min="1" max="50" value="1"><label>ระดับความหวาน</label><select id="sweet-${p.id}"><option value="หวานน้อย">หวานน้อย</option><option value="หวานปกติ" selected>หวานปกติ</option><option value="หวานมาก">หวานมาก</option></select><label>น้ำแข็ง</label><select id="ice-${p.id}"><option value="ใส่น้ำแข็ง">ใส่น้ำแข็ง</option><option value="ไม่ใส่น้ำแข็ง">ไม่ใส่น้ำแข็ง</option></select><p><button onclick="addCart('${p.id}')">เพิ่มลงตะกร้า</button></p></div></article>`).join('')}
+function addCart(id){let p=products.find(x=>String(x.id)===String(id));let q=Math.max(1,Math.min(50,Math.floor(Number(document.getElementById('qty-'+id).value)||1)));cart.push({product_id:p.id,name:p.name,price:Number(p.price),qty:q,sweet:document.getElementById('sweet-'+id).value,ice:document.getElementById('ice-'+id).value});renderCart();toast('เพิ่มลงตะกร้าแล้ว')}
+function renderCart(){let el=document.getElementById('cart');if(!cart.length){el.innerHTML='<p class="muted">ยังไม่มีรายการ</p>'}else{el.innerHTML=cart.map((x,i)=>`<div class="row between" style="border-bottom:1px solid #eee;padding:9px 0"><div><b>${esc(x.name)}</b> × ${x.qty}<div class="muted">${x.sweet} • ${x.ice}</div></div><div>${money(x.price*x.qty)} <button class="warn" onclick="removeCart(${i})">ลบ</button></div></div>`).join('')}document.getElementById('grand').textContent=money(cart.reduce((s,x)=>s+x.price*x.qty,0))}
+function removeCart(i){cart.splice(i,1);renderCart()}
+async function checkout(){
+ if(!cart.length)return toast('กรุณาเลือกเครื่องดื่มก่อน');
+ if(!ready())return toast('ระบบยังไม่เชื่อมฐานข้อมูล กรุณาตั้งค่า Supabase ก่อนรับออเดอร์จริง');
+ const name=document.getElementById('customer').value.trim();if(!name)return toast('กรุณากรอกชื่อลูกค้า');
+ const items=cart.map(x=>({product_id:x.product_id,qty:x.qty,sweet:x.sweet,ice:x.ice}));
+ document.getElementById('checkoutBtn').disabled=true; let {data,error}=await db.rpc('create_order',{p_customer_name:name,p_note:document.getElementById('note').value,p_items:items,p_payment:document.getElementById('payment').value});
+ document.getElementById('checkoutBtn').disabled=false; if(error){toast('บันทึกไม่สำเร็จ: '+error.message);return}
+ document.getElementById('orderResult').innerHTML=`<div class="panel"><h3>สั่งสำเร็จแล้ว!</h3><div class="total">คิวที่ ${esc(data.queue_no)}</div><p>ยอดชำระ ${money(data.total)}</p>${data.payment_method==='qr'?`<p>สแกนชำระ ${money(data.total)} แล้วแสดงหลักฐานให้ร้านตรวจสอบ</p><img src="payment.webp" alt="QR รับเงินของร้าน" style="width:100%;max-width:360px"><p>ตรวจสอบชื่อผู้รับและยอดเงินก่อนโอน</p>`:'<p>ชำระเงินสดที่ร้าน</p>'}<p class="muted">โปรดแจ้งเลขคิวเมื่อรับเครื่องดื่ม</p></div>`;
+ cart=[];renderCart();toast('บันทึกคำสั่งซื้อแล้ว');
+}
+async function trackOrder(){let n=document.getElementById('trackNo').value.trim();if(!ready())return toast('กรุณาตั้งค่าฐานข้อมูลก่อน');let {data,error}=await db.rpc('get_order_status',{p_queue_no:n});let found=data&&data.length?data[0]:null;document.getElementById('trackResult').innerHTML=error||!found?'<p>ไม่พบคิวนี้</p>':`<div class="panel"><h3>คิว ${esc(found.queue_no)}</h3><span class="pill">${esc(found.status)}</span></div>`}
+async function login(){if(!ready())return toast('กรุณาตั้งค่า Supabase ก่อน');let {error}=await db.auth.signInWithPassword({email:document.getElementById('email').value,password:document.getElementById('password').value});if(error)return toast(error.message);await checkAdmin()}
+async function logout(){await db.auth.signOut();document.getElementById('adminBox').classList.add('hidden');document.getElementById('loginBox').classList.remove('hidden')}
+async function checkAdmin(){let {data:{user}}=await db.auth.getUser();if(!user)return;let {data,error}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();if(error||!data)return toast('บัญชีนี้ยังไม่ได้รับสิทธิ์ผู้ดูแล');document.getElementById('loginBox').classList.add('hidden');document.getElementById('adminBox').classList.remove('hidden');document.getElementById('siteUrl').textContent=location.href;document.getElementById('qrcode').innerHTML='';new QRCode(document.getElementById('qrcode'),{text:location.origin+location.pathname,width:180,height:180});await loadAdminMenu();await loadOrders();document.getElementById('salesDate').value=new Date().toISOString().slice(0,10);await loadSales()}
+async function loadAdminMenu(){let {data}=await db.from('products').select('*').order('name');document.getElementById('adminMenu').innerHTML='<table><tr><th>เมนู</th><th>ราคา</th><th>เปิดขาย</th><th></th></tr>'+data.map(p=>`<tr><td>${esc(p.name)}</td><td><input id="price-${p.id}" type="number" value="${p.price}" min="0" style="width:90px"></td><td>${p.active?'เปิด':'ปิด'}</td><td><button onclick="saveProduct('${p.id}')">บันทึก</button> <button class="secondary" onclick="toggleProduct('${p.id}',${!p.active})">${p.active?'ปิดขาย':'เปิดขาย'}</button></td></tr>`).join('')+'</table>'}
+async function addProduct(){let name=document.getElementById('pname').value.trim(),price=Number(document.getElementById('pprice').value),image_url=document.getElementById('pimage').value.trim();if(!name||!Number.isFinite(price)||price<0)return toast('กรอกชื่อและราคาให้ถูกต้อง');let {error}=await db.from('products').insert({name,price,image_url,active:true});if(error)return toast(error.message);document.getElementById('pname').value='';document.getElementById('pprice').value='';document.getElementById('pimage').value='';await loadAdminMenu();await init()}
+async function saveProduct(id){let price=Number(document.getElementById('price-'+id).value);let {error}=await db.from('products').update({price}).eq('id',id);if(error)return toast(error.message);toast('บันทึกราคาแล้ว');await loadAdminMenu();await init()}
+async function toggleProduct(id,active){let {error}=await db.from('products').update({active}).eq('id',id);if(error)return toast(error.message);await loadAdminMenu();await init()}
+async function loadOrders(){let {data,error}=await db.from('orders').select('id,queue_no,customer_name,note,total,status,payment_method,paid,created_at,order_items(name,qty,sweet,ice,unit_price)').order('created_at',{ascending:false}).limit(80);if(error)return toast(error.message);document.getElementById('orders').innerHTML='<table><tr><th>คิว</th><th>ลูกค้า / รายการ</th><th>ยอด</th><th>สถานะ</th><th>เปลี่ยนสถานะ</th></tr>'+data.map(o=>`<tr><td><b>${esc(o.queue_no)}</b></td><td>${esc(o.customer_name)}<div class="muted">${esc(o.note||"")}</div><div class="muted">${(o.order_items||[]).map(i=>esc(i.name)+' ×'+i.qty+' ('+esc(i.sweet)+', '+esc(i.ice)+')').join('<br>')}</div></td><td>${money(o.total)}<div>${o.payment_method==='qr'?'โอน QR':'เงินสด'} · ${o.paid?'รับเงินแล้ว':'ยังไม่ยืนยัน'}</div><button onclick="markPaid('${o.id}',${!o.paid})">${o.paid?'ยกเลิกการยืนยัน':'ยืนยันรับเงิน'}</button></td><td>${esc(o.status)}</td><td><select id="status-${o.id}"><option ${o.status==='รับออเดอร์'?'selected':''}>รับออเดอร์</option><option ${o.status==='กำลังทำ'?'selected':''}>กำลังทำ</option><option ${o.status==='พร้อมรับ'?'selected':''}>พร้อมรับ</option><option ${o.status==='เสร็จแล้ว'?'selected':''}>เสร็จแล้ว</option><option ${o.status==='ยกเลิก'?'selected':''}>ยกเลิก</option></select><button onclick="setStatus('${o.id}')">บันทึก</button></td></tr>`).join('')+'</table>'}
+async function markPaid(id,paid){if(!confirm('ยืนยันการเปลี่ยนสถานะการรับเงิน?'))return;let {error}=await db.from('orders').update({paid}).eq('id',id);if(error)return toast(error.message);await loadOrders()}
+async function setStatus(id){let status=document.getElementById('status-'+id).value;let {error}=await db.from('orders').update({status}).eq('id',id);if(error)return toast(error.message);await loadOrders();toast('อัปเดตสถานะแล้ว')}
+async function loadSales(){let d=document.getElementById('salesDate').value;if(!d)return;let start=d+'T00:00:00+07:00',end=d+'T23:59:59+07:00';let {data,error}=await db.from('orders').select('total,status').gte('created_at',start).lte('created_at',end).neq('status','ยกเลิก').eq('paid',true);if(error)return toast(error.message);let total=data.reduce((s,o)=>s+Number(o.total),0);document.getElementById('sales').innerHTML=`<div class="total">${money(total)}</div><p>จำนวน ${data.length} ออเดอร์ที่รับเงินแล้ว</p>`}
+window.addEventListener('load',async()=>{if(SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('ใส่_')){db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);db.auth.onAuthStateChange(()=>{});await init();let {data:{user}}=await db.auth.getUser();if(user)await checkAdmin()}else{await init();toast('โหมดตัวอย่าง: ตั้งค่า Supabase เพื่อเปิดรับออเดอร์จริง')}})
+</script></body></html>
